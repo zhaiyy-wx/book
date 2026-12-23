@@ -36,7 +36,7 @@
 
 我们系统的另一个重要特征是我们所实现的应用层透明程度。我们的插桩被限制在软件栈足够低的层次，以至于像 Google web search 这样大规模的分布式系统无需额外 annotations 就能被追踪。尽管我们的部署环境具有一定程度的同构性（homogeneity），使这一目标更容易达成，但我们的实践结果展示了实现这种透明程度的一些充分条件。
 
-![Figure 1: The path taken through a simple serving system](./assets/10_Dapper_Google2010/fig1_serving_system.png)
+![Figure 1: The path taken through a simple serving system](https://doc.pic.zhaiyy.cn/translations/10_Dapper_Google2010/fig1_serving_system.png)
 
 *图 1：用户请求 X 经过一个简单 serving system 的路径。标有字母的节点代表分布式系统中的进程。*
 
@@ -52,13 +52,13 @@
 
 在一棵 Dapper trace tree 中，树节点是被称为 **span** 的基本工作单元。边表示一个 span 与其 parent span 之间的因果关系。不过，即使抛开其在更大 trace tree 中的位置，一个 span 本身也是一个带时间戳记录的简单日志，它编码了 span 的开始与结束时间、任意 RPC 计时数据，以及零个或多个特定于应用的 annotations（详见第 2.3 节）。
 
-![Figure 2: The causal and temporal relationships between five spans](./assets/10_Dapper_Google2010/fig2_causal_temporal.png)
+![Figure 2: The causal and temporal relationships between five spans](https://doc.pic.zhaiyy.cn/translations/10_Dapper_Google2010/fig2_causal_temporal.png)
 
 *图 2：Dapper trace tree 中五个 span 之间的因果关系与时间关系。*
 
 图 2 展示了 span 如何构成更大 trace 的结构。Dapper 为每个 span 记录一个人类可读的 span name，以及一个 span id 和 parent id，以便重建单条分布式 trace 中各个 span 之间的因果关系。创建时没有 parent id 的 span 被称为 **root span**。与某条特定 trace 相关联的所有 span 还共享一个公共的 **trace id**（图中未显示）。所有这些 id 都是概率上唯一的 64 位整数。在典型的 Dapper trace 中，我们预计每个 RPC 对应一个 span，每增加一层基础设施，trace tree 的深度就增加一层。
 
-![Figure 3: A detailed view of a single span from Figure 2](./assets/10_Dapper_Google2010/fig3_single_span.png)
+![Figure 3: A detailed view of a single span from Figure 2](https://doc.pic.zhaiyy.cn/translations/10_Dapper_Google2010/fig3_single_span.png)
 
 *图 3：图 2 中单个 span 的详细视图。*
 
@@ -111,7 +111,7 @@ else
 
 Dapper 的 trace 日志记录与收集流水线是一个三阶段过程（见图 5）。首先，span 数据被写入（1）本地日志文件。然后，Dapper daemons 和收集基础设施从所有生产主机拉取（2）这些数据，最后将其写入（3）若干区域性 Dapper Bigtable [8] 仓库中的某一个 cell。每条 trace 存储为 Bigtable 中的单行，每一列对应一个 span。Bigtable 对稀疏表布局的支持在这里非常有用，因为每条 trace 可以包含任意数量的 span。trace 数据收集的中位延迟——即数据从插桩的应用二进制文件传播到中心仓库所需的时间——小于 15 秒。第 98 百分位延迟随时间呈双峰分布：大约 75% 的时间内，第 98 百分位收集延迟小于两分钟；但在其余大约 25% 的时间内，它可能会增长到数小时。
 
-![Figure 5: An overview of the Dapper collection pipeline](./assets/10_Dapper_Google2010/fig5_collection_pipeline.png)
+![Figure 5: An overview of the Dapper collection pipeline](https://doc.pic.zhaiyy.cn/translations/10_Dapper_Google2010/fig5_collection_pipeline.png)
 
 *图 5：Dapper 收集流水线概览。*
 
@@ -248,7 +248,7 @@ Google 内部有三类 DAPI 使用方式：使用 DAPI 的常驻在线 Web 应�
 
 根据我们的日志，一个典型工作日大约有 200 名不同的 Google 工程师使用 Dapper UI；相应地，在一周内大约有 750–1000 名独立用户。除了内部发布新功能公告外，这些数字每个月都保持稳定。用户经常会发出指向特定感兴趣 trace 的链接，这不可避免地会在 trace 检查器中产生许多一次性、短时的流量。
 
-![Figure 6: A typical user workflow in the general-purpose Dapper UI](./assets/10_Dapper_Google2010/fig6_dapper_ui.png)
+![Figure 6: A typical user workflow in the general-purpose Dapper UI](https://doc.pic.zhaiyy.cn/translations/10_Dapper_Google2010/fig6_dapper_ui.png)
 
 *图 6：通用 Dapper 用户界面中的典型用户工作流。*
 
@@ -289,7 +289,7 @@ Dapper 能够验证关于端到端延迟——更具体地说，是 universal se
 - 存在许多由服务间意外交互导致的有问题且昂贵的查询模式。这些问题一旦被识别出来往往很容易修复，但在有 Dapper 之前，识别本身非常困难。
 - 从 Dapper 之外的安全日志仓库中收集常见查询，并利用 Dapper 的唯一 trace id 将其与 Dapper 仓库进行关联（join）。然后利用这一映射为 universal search 中的每个子系统构建慢查询示例列表。
 
-![Figure 7: Latency histogram from Dapper](./assets/10_Dapper_Google2010/fig7_latency_histogram.png)
+![Figure 7: Latency histogram from Dapper](https://doc.pic.zhaiyy.cn/translations/10_Dapper_Google2010/fig7_latency_histogram.png)
 
 *图 7：在 critical path 上某处遭遇异常高网络延迟的 universal search trace 占比，按端到端请求延迟的函数展示。*
 

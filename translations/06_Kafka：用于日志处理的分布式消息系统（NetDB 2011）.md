@@ -68,7 +68,7 @@ for (message : streams[0]) {
 
 Kafka 的整体架构如 Figure 1 所示。由于 Kafka 本质上是分布式的，一个 Kafka cluster 通常由多个 broker 组成。为了均衡负载，一个 topic 被划分为多个 **partition**，每个 broker 存储其中的一个或多个 partition。多个 producer 和 consumer 可以同时发布和拉取消息。在 3.1 节中，我们将介绍单个 partition 在 broker 上的布局，以及我们为提高 partition 访问效率所做的几项设计选择。在 3.2 节中，我们将介绍分布式环境下 producer 和 consumer 如何与多个 broker 交互。在 3.3 节中，我们将讨论 Kafka 的 delivery guarantee。
 
-![Figure 1. Kafka Architecture](./assets/06_Kafka_NetDB2011/fig1_kafka_architecture.png)
+![Figure 1. Kafka Architecture](https://doc.pic.zhaiyy.cn/translations/06_Kafka_NetDB2011/fig1_kafka_architecture.png)
 
 *Figure 1. Kafka Architecture（Kafka 架构）*
 
@@ -82,7 +82,7 @@ Kafka 的整体架构如 Figure 1 所示。由于 Kafka 本质上是分布式的
 
 consumer 总是按顺序消费某个特定 partition 中的消息。如果 consumer 确认了某个消息 offset，这意味着它已经收到了该 partition 中此 offset 之前的所有消息。在底层，consumer 会向 broker 发出异步 pull 请求，以预先缓冲一部分数据供应用程序消费。每个 pull 请求包含开始消费的消息 offset 以及可接受的拉取字节数。每个 broker 在内存中维护一个有序的 offset 列表，其中包含每个 segment file 中第一条消息的 offset。broker 通过查找该 offset 列表来定位所请求消息所在的 segment file，并将数据发送回 consumer。consumer 收到一条消息后，计算下一条待消费消息的 offset，并在下一次 pull 请求中使用它。Kafka log 和内存索引的布局如 Figure 2 所示，每个方框表示一条消息的 offset。
 
-![Figure 2. Kafka log](./assets/06_Kafka_NetDB2011/fig2_kafka_log.png)
+![Figure 2. Kafka log](https://doc.pic.zhaiyy.cn/translations/06_Kafka_NetDB2011/fig2_kafka_log.png)
 
 *Figure 2. Kafka log（Kafka 日志布局与内存索引）*
 
@@ -152,7 +152,7 @@ Kafka 保证来自**单个 partition** 的消息会按顺序投递给 consumer�
 
 我们还在一个单独的数据中心部署了一套用于 offline 分析的 Kafka cluster，该数据中心在地理位置上靠近我们的 Hadoop cluster 和其他 data warehouse 基础设施。该 Kafka 实例运行一组嵌入式 consumer，从线上数据中心的 Kafka 实例拉取数据。然后，我们运行数据加载任务，将数据从这个副本 Kafka cluster 拉取到 Hadoop 和我们的 data warehouse 中，并在其上运行各种报表任务和分析流程。我们还使用这个 Kafka cluster 进行原型开发（prototyping），并能够针对原始事件流运行简单脚本以进行 ad hoc 查询。在没有过多调优的情况下，整个 pipeline 的端到端延迟平均约为 10 秒，足以满足我们的要求。
 
-![Figure 3. Kafka Deployment](./assets/06_Kafka_NetDB2011/fig3_kafka_deployment.png)
+![Figure 3. Kafka Deployment](https://doc.pic.zhaiyy.cn/translations/06_Kafka_NetDB2011/fig3_kafka_deployment.png)
 
 *Figure 3. Kafka Deployment（LinkedIn 的 Kafka 部署架构）*
 
@@ -172,7 +172,7 @@ Kafka 保证来自**单个 partition** 的消息会按顺序投递给 consumer�
 
 **Producer 测试（Producer Test）**：我们将所有系统的 broker 配置为异步将消息刷写到持久化存储。对于每个系统，我们运行单个 producer 总共发布 1000 万条消息，每条消息 200 字节。我们将 Kafka producer 配置为分别以 batch size 为 1 和 50 发送消息。ActiveMQ 和 RabbitMQ 似乎没有简单的方法来对消息进行 batch，因此我们假设它们的 batch size 为 1。结果如 Figure 4 所示。x 轴表示随时间发送给 broker 的数据量（单位：MB），y 轴对应 producer throughput（单位：消息数/秒）。平均而言，Kafka 在 batch size 为 1 和 50 时，发布消息的速率分别为 50,000 和 400,000 条消息/秒。这些数字比 ActiveMQ 高出几个数量级，至少是 RabbitMQ 的 2 倍。
 
-![Figure 4. Producer Performance](./assets/06_Kafka_NetDB2011/fig4_producer_performance.png)
+![Figure 4. Producer Performance](https://doc.pic.zhaiyy.cn/translations/06_Kafka_NetDB2011/fig4_producer_performance.png)
 
 *Figure 4. Producer Performance（Producer 吞吐量对比）*
 
@@ -184,7 +184,7 @@ Kafka 表现好得多的原因有几个。首先，Kafka producer 目前不等�
 
 **Consumer 测试（Consumer Test）**：在第二个实验中，我们测试了 consumer 的性能。同样，对于所有系统，我们使用单个 consumer 来拉取总共 1000 万条消息。我们配置所有系统，使每次 pull 请求预取（prefetch）大约相同数量的数据——最多 1000 条消息或约 200KB。对于 ActiveMQ 和 RabbitMQ，我们将 consumer 确认模式设置为自动（automatic）。由于所有消息都能装入内存，所有系统都是从底层文件系统的 page cache 或某些内存缓冲区中提供数据。结果如 Figure 5 所示。
 
-![Figure 5. Consumer Performance](./assets/06_Kafka_NetDB2011/fig5_consumer_performance.png)
+![Figure 5. Consumer Performance](https://doc.pic.zhaiyy.cn/translations/06_Kafka_NetDB2011/fig5_consumer_performance.png)
 
 *Figure 5. Consumer Performance（Consumer 吞吐量对比）*
 

@@ -45,7 +45,7 @@ Massachusetts Computer Associates, Inc.
 
 借助如图 1 所示的 **space-time diagram**（时空图）来理解这一定义会很有帮助。水平方向表示空间，垂直方向表示时间——越靠上时间越晚。圆点表示事件，竖线表示 processes，波浪线表示消息。² 很容易看出，$a \to b$ 意味着在图中可以沿着 process 线和消息线向时间前进的方向从 $a$ 走到 $b$。例如，在图 1 中有 $p_1 \to r_4$。
 
-![Fig. 1. Space-time diagram](./assets/07_Lamport_TimeClocks_1978/fig1_space_time.png)
+![Fig. 1. Space-time diagram](https://doc.pic.zhaiyy.cn/translations/07_Lamport_TimeClocks_1978/fig1_space_time.png)
 
 另一种理解该定义的方式是：$a \to b$ 意味着事件 $a$ **有可能**在因果上影响事件 $b$。如果两个事件彼此都不能在因果上影响对方，那么它们就是 concurrent 的。例如，图 1 中的事件 $p_3$ 和 $q_3$ 是 concurrent 的。尽管我们在画图时暗示 $q_3$ 发生在比 $p_3$ 更早的物理时间，但 process $P$ 直到在 $p_4$ 处收到消息之前，都无法知道 process $Q$ 在 $q_3$ 处做了什么。（在事件 $p_4$ 之前，$P$ 至多只可能知道 $Q$ 计划在 $q_3$ 处做什么。）
 
@@ -59,9 +59,9 @@ Massachusetts Computer Associates, Inc.
 
 现在我们向系统中引入 clocks。我们先从一个抽象的视角出发：clock 只是一种给事件分配数字的方式，该数字被视为事件发生的时间。更精确地说，我们为每个 process $P_i$ 定义一个 clock $C_i$，它是一个将任意属于该 process 的事件 $a$ 映射到一个数字 $C_i\langle a \rangle$ 的函数。整个时钟系统由函数 $C$ 表示，它为任意事件 $b$ 分配数字 $C(b)$，其中如果 $b$ 是 process $P_j$ 中的事件，则 $C(b) = C_j\langle b \rangle$。目前，我们对数字 $C_i\langle a \rangle$ 与物理时间的关系不做任何假设，因此我们可以将时钟 $C_i$ 看作 **logical clocks** 而非 physical clocks。它们可以用没有任何实际计时机制的计数器来实现。
 
-![Fig. 2. Space-time diagram with tick lines](./assets/07_Lamport_TimeClocks_1978/fig2_tick_lines.png)
+![Fig. 2. Space-time diagram with tick lines](https://doc.pic.zhaiyy.cn/translations/07_Lamport_TimeClocks_1978/fig2_tick_lines.png)
 
-![Fig. 3. Straightened tick lines](./assets/07_Lamport_TimeClocks_1978/fig3_straightened_ticks.png)
+![Fig. 3. Straightened tick lines](https://doc.pic.zhaiyy.cn/translations/07_Lamport_TimeClocks_1978/fig3_straightened_ticks.png)
 
 现在我们考虑这样的时钟系统“正确”意味着什么。我们不能将正确性的定义建立在物理时间之上，因为那需要引入保持物理时间的时钟。我们的定义必须基于事件发生的顺序。最强且合理的条件是：如果事件 $a$ 发生在另一事件 $b$ 之前，那么 $a$ 应该发生在比 $b$ 更早的时间。我们将该条件更形式化地表述如下。
 

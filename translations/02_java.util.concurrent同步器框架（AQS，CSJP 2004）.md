@@ -140,7 +140,7 @@ pred.next = node;
 
 队列节点的 `status` 字段还被用来避免对 `park` 和 `unpark` 的不必要调用。虽然作为阻塞原语这些方法相对较快，但它们在 Java 与 JVM 运行时和/或操作系统之间的边界切换上仍存在可避免的开销。在调用 `park` 之前，线程会设置一个 "signal me" 位，然后再次检查同步状态和节点状态，确认无误后才调用 `park`。释放线程则会清除该状态位。这种做法经常能避免线程进行不必要的阻塞尝试，对于那些“等待下一个有资格的线程获取锁所损失的时间会放大其他 contention 效应”的 lock 类来说尤其值得。这也避免了释放线程在后继节点尚未设置 signal 位时就去定位后继节点，从而消除了大部分因为 `next` 字段看似为 null 而不得不遍历多个节点的情况（除非 signalling 恰好与 cancellation 同时发生）。
 
-![CLH 队列节点结构](./assets/02_AQS_DougLea/fig_clh_queue.png)
+![CLH 队列节点结构](https://doc.pic.zhaiyy.cn/translations/02_AQS_DougLea/fig_clh_queue.png)
 
 synchronizer 框架所使用的 CLH lock 变体与其他语言中所用版本最主要的区别，或许在于它依赖 garbage collection 来管理节点的存储回收，从而避免了复杂性和开销。不过，依赖 GC 仍然需要在确定不再需要链接字段时将其置为 null。这通常可以在出队时完成。否则，未使用的节点将仍然可达，导致无法被回收。
 
@@ -248,7 +248,7 @@ barging FIFO synchronizer 仅具有概率性的 fairness 性质。在 lock queue
 
 一种更快但没那么严格的变体是：当队列（暂时）为空时，也允许 `tryAcquire` 成功。在这种情况下，遇到空队列的多个线程可以竞争成为第一个获取者，通常至少有一个线程无需入队。所有支持 "fair" 模式的 `java.util.concurrent` synchronizer 都采用了这一策略。
 
-![Barging FIFO 队列示意图](./assets/02_AQS_DougLea/fig_barging_fifo.png)
+![Barging FIFO 队列示意图](https://doc.pic.zhaiyy.cn/translations/02_AQS_DougLea/fig_barging_fifo.png)
 
 虽然 fairness 设置在实践中往往很有用，但它没有任何保证，因为 Java Language Specification 并不提供调度保证。例如，即使使用严格 fair 的 synchronizer，如果一组线程在其他方面从不需要彼此阻塞等待，JVM 也可以决定纯粹按顺序依次运行它们。实际上，在 uniprocessor 上，这类线程很可能各自运行一个时间片（time quantum），然后被抢占式上下文切换（pre-emptively context-switched）。如果这样一个线程持有 exclusive lock，它很快就会被短暂切换回来，只是为了在得知另一个线程需要该锁之后释放锁并阻塞，从而进一步增加了 synchronizer 可用但未被获取的时间段。synchronizer 的 fairness 设置在 multiprocessor 上往往会产生更大的影响，因为 multiprocessor 会产生更多的交错执行（interleaving），从而增加一个线程发现另一个线程需要该锁的机会。
 
@@ -353,9 +353,9 @@ $$\text{slowdown} = \frac{t}{S \cdot b \cdot n + (1 - S) \cdot b \cdot \max\left
 
 在 uniprocessor（1P 和 1U）上，性能会随着 contention 增加而下降，但通常不会随着线程数增加而下降。multiprocessor 在 contention 下通常会遭遇严重得多的 slowdown。multiprocessor 的图表显示出一个早期峰值：仅仅涉及少数几个线程的 contention 通常会产生最差的相对性能。这反映了一个性能过渡区域——在此区域内，barging 线程和被 signal 的线程获得锁的可能性大致相当，从而频繁迫使对方阻塞。在大多数情况下，随后会出现一个更平滑的区域，因为锁几乎从未可用，使访问模式变得类似于 uniprocessor 上接近顺序的模式；而且在处理器更多的机器上会更早进入这一区域。例如请注意，完全 contention（标为 `"1.000"`）的值在处理器较少的机器上表现出相对更差的 slowdown。
 
-![不同平台下的 Log2 Slowdown 对比（1U/2A/1P/4P/2P/4U）](./assets/02_AQS_DougLea/fig_slowdown_part1.png)
+![不同平台下的 Log2 Slowdown 对比（1U/2A/1P/4P/2P/4U）](https://doc.pic.zhaiyy.cn/translations/02_AQS_DougLea/fig_slowdown_part1.png)
 
-![不同平台下的 Log2 Slowdown 对比（8U/24U）](./assets/02_AQS_DougLea/fig_slowdown_part2.png)
+![不同平台下的 Log2 Slowdown 对比（8U/24U）](https://doc.pic.zhaiyy.cn/translations/02_AQS_DougLea/fig_slowdown_part2.png)
 
 基于这些结果，进一步调优阻塞支持（`park`/`unpark`）以减少 context switching 及相关开销，看起来很可能为该框架带来虽小但显著的改进。此外，对于 multiprocessor 上持有时间极短、高度竞争的锁，让 synchronizer 类采用某种形式的 adaptive spinning，也许有助于避免这里所观察到的部分震荡（flailing）。虽然 adaptive spin 很难在不同上下文中都表现良好，但利用该框架可以构建定制形式的锁，以针对那些出现此类使用特征的特定应用程序。
 

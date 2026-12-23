@@ -32,7 +32,7 @@ Raft 在许多方面与现有的 consensus algorithms 相似（最显著的是 O
 
 consensus algorithms 通常出现在 replicated state machines [37] 的语境中。在这种方法中，一组服务器上的 state machines 计算出同一状态的完全相同的副本，并且即使部分服务器宕机也能继续运行。replicated state machines 被用于解决分布式系统中的各种容错问题。例如，具有单个 cluster leader 的大规模系统，如 GFS [8]、HDFS [38] 和 RAMCloud [33]，通常会使用一个独立的 replicated state machine 来管理 leader election，并存储必须在 leader 崩溃后依然存活的 configuration 信息。replicated state machines 的例子包括 Chubby [2] 和 ZooKeeper [11]。
 
-![Figure 1: Replicated state machine architecture](./assets/08_Raft_2014/fig1_replicated_state_machine.png)
+![Figure 1: Replicated state machine architecture](https://doc.pic.zhaiyy.cn/translations/08_Raft_2014/fig1_replicated_state_machine.png)
 
 > **Figure 1**：Replicated state machine architecture。consensus algorithm 管理一个包含来自客户端的 state machine commands 的 replicated log。各 state machines 按相同序列处理日志中的命令，因此它们产生相同的输出。
 
@@ -218,11 +218,11 @@ Raft 通过以下方式实现 consensus：首先选举出一个明确的 **leade
 
 一个 Raft 集群包含若干台服务器；五台是典型数量，它允许系统容忍两台服务器故障。在任何给定时刻，每台服务器都处于以下三种状态之一：**leader**、**follower** 或 **candidate**。正常运行时，恰好有一个 leader，所有其他服务器都是 followers。followers 是被动的：它们不会自行发起任何请求，而只是响应来自 leaders 和 candidates 的请求。leader 处理所有客户端请求（如果客户端联系了 follower，follower 会将其重定向给 leader）。第三种状态 candidate 用于选举新 leader，如第 5.2 节所述。Figure 4 展示了这些状态及其转换；这些转换将在下文中讨论。
 
-![Figure 4: Server states](./assets/08_Raft_2014/fig4_server_states.png)
+![Figure 4: Server states](https://doc.pic.zhaiyy.cn/translations/08_Raft_2014/fig4_server_states.png)
 
 > **Figure 4**：Server states。followers 只响应来自其他服务器的请求。如果一个 follower 没有收到通信，它会成为 candidate 并发起选举。获得整个集群 majority 选票的 candidate 会成为新的 leader。leaders 通常一直运行直到发生故障。
 
-![Figure 5: Terms](./assets/08_Raft_2014/fig5_terms.png)
+![Figure 5: Terms](https://doc.pic.zhaiyy.cn/translations/08_Raft_2014/fig5_terms.png)
 
 > **Figure 5**：时间被划分为 terms，每个 term 都以一次选举开始。在一次成功的选举之后，单个 leader 管理集群直到该 term 结束。有些选举会失败，在这种情况下，该 term 会在没有选出 leader 的情况下结束。不同服务器可能在不同的时间观察到 terms 之间的切换。
 
@@ -246,7 +246,7 @@ Raft 使用 heartbeat 机制来触发 leader election。服务器启动时，它
 
 Raft 使用随机化的 **election timeouts** 来确保 split votes 很少发生，并且能够迅速得到解决。为了首先防止 split votes，election timeouts 从一个固定区间（例如 150–300ms）中随机选取。这会将各服务器错开，使得在大多数情况下只有一台服务器会超时；它会在其他服务器超时之前赢得选举并发送 heartbeats。处理 split votes 也采用同样的机制。每个 candidate 在选举开始时都会重启其随机化的 election timeout，并等待该 timeout 到期后才开始下一次选举；这降低了在新一轮选举中再次出现 split vote 的可能性。第 9.3 节显示，这种方法能够非常迅速地选出 leader。
 
-![Figure 6: Logs](./assets/08_Raft_2014/fig6_logs.png)
+![Figure 6: Logs](https://doc.pic.zhaiyy.cn/translations/08_Raft_2014/fig6_logs.png)
 
 > **Figure 6**：Logs 由按顺序编号的 entries 组成。每个 entry 包含创建它时的 term（每个方框中的数字）以及一条供 state machine 执行的命令。如果将某个 entry 应用到 state machines 是安全的，那么该 entry 就被认为是 committed。
 
@@ -269,7 +269,7 @@ leader 决定何时可以安全地将一个 log entry 应用到 state machines�
 
 在正常运行期间，leader 和 followers 的 logs 保持一致，因此 AppendEntries 一致性检查从不失败。然而，leader 崩溃可能会导致 logs 变得不一致（旧 leader 可能尚未完全复制其 log 中的所有 entries）。在一系列 leader 和 follower 崩溃之后，这些不一致性可能会不断叠加。Figure 7 展示了 followers 的 logs 与新 leader 的 log 之间可能存在差异的各种方式。follower 可能会缺失 leader 中存在的 entries，可能会多出 leader 中不存在的 entries，或者两者兼而有之。log 中缺失和多余的 entries 可能跨越多个 terms。
 
-![Figure 7: Leader and follower logs](./assets/08_Raft_2014/fig7_leader_follower_logs.png)
+![Figure 7: Leader and follower logs](https://doc.pic.zhaiyy.cn/translations/08_Raft_2014/fig7_leader_follower_logs.png)
 
 > **Figure 7**：当顶部的 leader 上台时，followers 的 logs 中可能出现场景 (a–f) 中的任何一种。每个方框代表一个 log entry；方框中的数字是它的 term。follower 可能缺失 entries (a–b)，可能有多余的未 committed entries (c–d)，或者两者兼有 (e–f)。例如，场景 (f) 可能这样发生：该服务器在 term 2 担任 leader，向其 log 中添加了几条 entries，然后在 commit 其中任何一条之前就崩溃了；它很快重启，成为 term 3 的 leader，又向其 log 中添加了几条 entries；在 term 2 或 term 3 中的任何 entries 被 committed 之前，该服务器再次崩溃，并在随后的几个 terms 中一直处于宕机状态。
 
@@ -301,7 +301,7 @@ Raft 通过比较两个 logs 中最后一个 entries 的 index 和 term 来确�
 
 如第 5.3 节所述，一旦来自 leader **current term** 的某个 entry 被存储在 majority 服务器上，leader 就知道该 entry 已经被 committed 了。如果 leader 在 commit 一个 entry 之前崩溃，未来的 leaders 将尝试完成对该 entry 的复制。然而，当一个来自 **previous term** 的 entry 被存储在 majority 服务器上时，leader **不能**立即断定该 entry 已经被 committed。Figure 8 展示了一种情况：一个旧的 log entry 已经存储在 majority 服务器上，但仍然可能被未来的 leader 覆盖。
 
-![Figure 8: Committing entries from previous terms](./assets/08_Raft_2014/fig8_commit_previous_term.png)
+![Figure 8: Committing entries from previous terms](https://doc.pic.zhaiyy.cn/translations/08_Raft_2014/fig8_commit_previous_term.png)
 
 > **Figure 8**：一个时间序列，展示了为什么 leader 不能使用来自旧 terms 的 log entries 来判定 commitment。在 (a) 中，`S1` 是 leader，并将 index 2 处的 log entry 部分复制了出去。在 (b) 中，`S1` 崩溃；`S5` 获得来自 `S3`、`S4` 和它自己的选票，当选为 term 3 的 leader，并在 log index 2 处接收了一个不同的 entry。在 (c) 中，`S5` 崩溃；`S1` 重启并当选为 leader，继续进行复制。此时，来自 term 2 的 log entry 已经被复制到了 majority 服务器上，但它**并未** committed。如果 `S1` 像 (d) 中那样崩溃，`S5` 可能当选为 leader（获得 `S2`、`S3` 和 `S4` 的选票），并用它自己来自 term 3 的 entry 覆盖该 entry。然而，如果 `S1` 在崩溃之前将一条来自其 current term 的 entry 复制到了 majority 服务器上，如 (e) 所示，那么这条 entry 就被 committed 了（`S5` 无法赢得选举）。此时，log 中所有先前的 entries 也都被一并 committed 了。
 
@@ -325,7 +325,7 @@ Raft 在 commitment 规则中承担了这部分额外的复杂性，是因为当
 8. 矛盾推导完成。因此，所有大于 `T` 的 terms 的 leaders 都必然包含在 term `T` 中 committed 的所有来自 term `T` 的 entries。
 9. Log Matching Property 保证未来的 leaders 也会包含那些被间接 committed 的 entries，例如 Figure 8(d) 中的 index 2。
 
-![Figure 9: Election restriction proof](./assets/08_Raft_2014/fig9_election_restriction.png)
+![Figure 9: Election restriction proof](https://doc.pic.zhaiyy.cn/translations/08_Raft_2014/fig9_election_restriction.png)
 
 > **Figure 9**：如果 `S1`（term `T` 的 leader）commit 了一条来自其 term 的新 log entry，而 `S5` 当选为更晚 term `U` 的 leader，那么必然至少有一台服务器（`S3`）既接收了该 log entry 又投票给了 `S5`。
 
@@ -355,7 +355,7 @@ $$broadcastTime \ll electionTimeout \ll MTBF$$
 
 为了使 configuration 变更机制是 safe 的，在过渡期间的任何时刻，都绝不能出现「在同一个 term 中可能选出两个 leaders」的情况。不幸的是，任何让服务器从旧 configuration **直接**切换到新 configuration 的方法都是不安全的。因为不可能同时原子地切换所有服务器，所以在过渡期间，集群可能会分裂为两个独立的 majorities（见 Figure 10）。
 
-![Figure 10: Direct configuration change](./assets/08_Raft_2014/fig10_direct_config_change.png)
+![Figure 10: Direct configuration change](https://doc.pic.zhaiyy.cn/translations/08_Raft_2014/fig10_direct_config_change.png)
 
 > **Figure 10**：从一种 configuration 直接切换到另一种 configuration 是不安全的，因为不同的服务器会在不同的时间切换。在这个例子中，集群从三台服务器扩展到五台。不幸的是，存在这样一个时间点：在同一个 term 中可以选出两个不同的 leaders，一个获得旧 configuration（`C_old`）的 majority，另一个获得新 configuration（`C_new`）的 majority。
 
@@ -369,7 +369,7 @@ joint consensus 允许各个服务器在不同时间切换 configuration，而�
 
 集群 configurations 通过 replicated log 中的特殊 entries 进行存储和通信；Figure 11 展示了 configuration 变更的过程。当 leader 收到将 configuration 从 `C_old` 变更为 `C_new` 的请求时，它将用于 joint consensus 的 configuration（图中记为 `C_old,new`）存储为一个 log entry，并使用前面描述的机制来复制该 entry。一旦某台服务器将新的 configuration entry 添加到自己的 log 中，它就会在所有未来的决策中使用该 configuration（服务器**总是**使用其 log 中的最新 configuration，不管该 entry 是否已经 committed）。这意味着 leader 将使用 `C_old,new` 的规则来判断 `C_old,new` 这个 log entry 何时 committed。如果 leader 崩溃，新 leader 可能会在 `C_old` 或 `C_old,new` 下被选出，具体取决于获胜的 candidate 是否收到了 `C_old,new`。无论哪种情况，在此期间 `C_new` 都无法单方面做出决策。
 
-![Figure 11: Joint consensus timeline](./assets/08_Raft_2014/fig11_joint_consensus_timeline.png)
+![Figure 11: Joint consensus timeline](https://doc.pic.zhaiyy.cn/translations/08_Raft_2014/fig11_joint_consensus_timeline.png)
 
 > **Figure 11**：configuration 变更的时间线。虚线表示已创建但尚未 committed 的 configuration entries，实线表示最新的已 committed configuration entry。leader 首先在其 log 中创建 `C_old,new` configuration entry，并在 `C_old,new`（`C_old` 的一个 majority 和 `C_new` 的一个 majority）上将其 commit。然后它创建 `C_new` entry，并在 `C_new` 的一个 majority 上将其 commit。不存在任何时间点使得 `C_old` 和 `C_new` 可以各自独立地做出决策。
 
@@ -391,7 +391,7 @@ Raft 的 log 在正常运行期间会不断增长以容纳更多的客户端请�
 
 增量式（incremental）压缩方法也是可行的，例如 log cleaning [36] 和 log-structured merge trees [30, 5]。这些方法每次只操作一部分数据，因此能够将压缩的负载更均匀地分摊到时间上。它们首先选择一块累积了许多已删除和已覆盖对象的区域，然后将该区域中的存活对象更紧凑地重写并释放该区域。与总是操作整个数据集从而简化了问题的 snapshotting 相比，这需要相当多的额外机制和复杂性。虽然 log cleaning 需要修改 Raft 本身，但 state machines 可以使用与 snapshotting 相同的接口来实现 LSM trees。
 
-![Figure 12: Snapshotting](./assets/08_Raft_2014/fig12_snapshotting.png)
+![Figure 12: Snapshotting](https://doc.pic.zhaiyy.cn/translations/08_Raft_2014/fig12_snapshotting.png)
 
 > **Figure 12**：一台服务器将其 log 中的 committed entries（index 1 到 5）替换为一个新的 snapshot，该 snapshot 仅存储当前状态（本例中为变量 `x` 和 `y`）。snapshot 的 last included index 和 term 用于在 log 中定位该 snapshot（位于 entry 6 之前）。
 
@@ -473,13 +473,13 @@ Raft 的客户端将所有请求发送给 leader。当客户端首次启动时�
 
 > **Table 1**：研究中可能对 Paxos 不利的潜在偏见、为抵消每一项偏见而采取的措施，以及可供审阅的附加材料。
 
-![Figure 14: User study scatter plot](./assets/08_Raft_2014/fig14_user_study_scatter.png)
+![Figure 14: User study scatter plot](https://doc.pic.zhaiyy.cn/translations/08_Raft_2014/fig14_user_study_scatter.png)
 
 > **Figure 14**：比较 43 名参与者在 Raft 与 Paxos 测验上表现的散点图。对角线上方的点（33 个）表示在 Raft 上得分更高的参与者。
 
 平均而言，参与者在 Raft 测验上的得分比在 Paxos 测验上高 4.9 分（满分 60 分，Raft 平均分为 25.7，Paxos 平均分为 20.8）；Figure 14 展示了他们的个人得分。配对 t 检验（paired t-test）表明，在 95% 的置信度下，Raft 分数的真实分布均值比 Paxos 分数的真实分布均值至少高出 2.5 分。
 
-![Figure 15: User study survey](./assets/08_Raft_2014/fig15_user_study_survey.png)
+![Figure 15: User study survey](https://doc.pic.zhaiyy.cn/translations/08_Raft_2014/fig15_user_study_survey.png)
 
 > **Figure 15**：使用 5 级量表，参与者被问及：（左）他们认为哪种算法更容易实现为一个功能正常、正确且高效的系统；以及（右）哪种算法更容易向一名计算机科学研究生解释清楚。
 
@@ -499,7 +499,7 @@ Raft 的性能与 Paxos 等其他 consensus algorithms 相似。性能上最重�
 
 我们使用自己的 Raft 实现来测量 Raft 的 leader election 算法性能，以回答两个问题。第一，选举过程能否迅速收敛？第二，leader 崩溃后能够实现的最小停机时间（downtime）是多少？
 
-![Figure 16: Time to detect and replace a crashed leader](./assets/08_Raft_2014/fig16_leader_crash_time.png)
+![Figure 16: Time to detect and replace a crashed leader](https://doc.pic.zhaiyy.cn/translations/08_Raft_2014/fig16_leader_crash_time.png)
 
 > **Figure 16**：检测并替换一个崩溃的 leader 所需的时间。上图改变 election timeouts 中的随机化幅度，下图缩放最小 election timeout。每条曲线代表 1000 次试验（"150–150ms" 为 100 次试验），并对应某种特定的 election timeouts 选择；例如，"150–155ms" 表示 election timeouts 在 150ms 到 155ms 之间均匀随机选取。测量是在一个由五台服务器组成的集群上进行的，broadcast time 大约为 15ms。九台服务器集群的结果与之类似。
 

@@ -48,7 +48,7 @@
 
 ARIES 使用广泛接受的预写日志（write-ahead logging，**WAL**）协议。基于 WAL 的部分商业和原型系统包括 IBM 的 AS/400™ [9, 21]、CMU 的 Camelot [23, 90]、IBM 的 DB2™ [1, 10, 11, 12, 13, 14, 15, 19, 35, 96]、Unisys 的 DMS/1100 [27]、Tandem 的 Encompass™ [4, 37]、IBM 的 IMS [42, 43, 53, 76, 80, 94]、Informix 的 Informix-Turbo™ [16]、Honeywell 的 MRDS [91]、Tandem 的 NonStop SQL™ [95]、MCC 的 ORION [29]、IBM 的 OS/2 Extended Edition™ Database Manager [7]、IBM 的 QuickSilver [40]、IBM 的 Starburst [87]、SYNAPSE [78]、IBM 的 System/38 [99]，以及 DEC 的 VAX DBMS™ 和 VAX Rdb/VMS™ [81]。在基于 WAL 的系统中，更新后的页面会被写回它当初被读出的同一个非易失性存储位置。也就是说，在非易失性存储上执行的是*就地更新（in-place updating）*。这与诸如 System R 和 SQL/DS [5] 等系统中使用的 shadow page 技术形成对比，如图 1 所示。在 shadow page 技术中，页面的更新版本被写入非易失性存储上的不同位置，而如果系统在下一次 checkpoint 之前发生故障，则使用页面的先前版本来执行数据库恢复。
 
-![Fig. 1. Shadow page technique](./assets/04_ARIES_1992/fig01_shadow_page.png)
+![Fig. 1. Shadow page technique](https://doc.pic.zhaiyy.cn/translations/04_ARIES_1992/fig01_shadow_page.png)
 
 > **Fig. 1. Shadow page technique.**  
 > 逻辑页面 LP1 从物理页面 P1 读出，修改后写入物理页面 P1'。P1' 是*当前（current）*版本，而 P1 是*影子（shadow）*版本。在 checkpoint 期间，影子版本被丢弃，当前版本同时成为影子版本。发生故障时，使用日志和数据库的影子版本执行数据库恢复。
@@ -146,17 +146,17 @@ BM 还实现了对页面加 latch 的支持。为了提供对页面 latch 的直
 
 `ARIES` 保证事务在面对进程故障、事务故障、系统故障和介质故障时的原子性和持久性。为此，`ARIES` 使用日志来跟踪对数据库所做的更改，并采用预写日志（write-ahead logging，`WAL`）。除了按受影响的每个页面为单位记录事务正向处理期间的更新活动之外，`ARIES` 还会记录日志（通常使用补偿日志记录 `CLR`）来描述在正常处理和重启处理期间，事务的部分回滚或完全回滚所执行的更新。图 3 展示了一个部分回滚的示例：一个事务在执行三次更新后，回滚其中两次，然后再继续向前执行。由于撤销了这两次更新，因此写入了两条 `CLR`。在 `ARIES` 中，`CLR` 具有仅重做（redo-only）日志记录的特性。通过将 `CLR` 适当地链接到正向处理期间编写的日志记录，可以确保回滚期间的日志记录量有界，即使在重启期间面对重复故障或嵌套回滚也是如此。这可以与 IMS 中的情况（IMS 可能会多次撤销同一条非 `CLR` 日志记录）以及 AS/400、DB2 和 NonStop SQL 中的情况（它们除了可能多次撤销同一条非 `CLR` 日志记录之外，还可能一次或多次撤销 `CLR`，见图 4）进行对比。这些问题在现实客户场景中曾引发过严重问题。
 
-![Fig. 3. Partial rollback example](./assets/04_ARIES_1992/fig03_partial_rollback.png)
+![Fig. 3. Partial rollback example](https://doc.pic.zhaiyy.cn/translations/04_ARIES_1992/fig03_partial_rollback.png)
 
 *图 3. 部分回滚示例。（图中说明：在执行 3 个操作后，事务通过撤销操作 3 和 2 并写入补偿日志记录 3' 和 2' 来执行部分回滚，然后再继续向前执行并执行操作 4 和 5。）*
 
 在 `ARIES` 中，如图 5 所示，当撤销一条日志记录导致需要写入一条 `CLR` 时，该 `CLR`（除了包含用于 redo 目的的补偿操作描述外）还包含一个 `UndoNxtLSN` 指针，该指针指向刚刚被撤销的那条日志记录的**前驱（predecessor）**。前驱信息随时可得，因为包括 `CLR` 在内的每条日志记录都包含 `PrevLSN` 指针，该指针指向同一事务编写的最近一条先前的日志记录。`UndoNxtLSN` 指针使我们能够精确地确定该事务中有多少内容尚未被撤销。在图 5 中，日志记录 `3'` 是日志记录 `3` 的 `CLR`，它指向日志记录 `2`，即日志记录 `3` 的前驱。因此，在回滚期间，最近写入的 `CLR` 的 `UndoNxtLSN` 字段持续跟踪回滚的进度。如果在完成回滚的过程中系统故障打断了回滚，或者要执行嵌套回滚，它能告诉系统从何处继续该事务的回滚。它使系统能够跳过那些已经被撤销的日志记录。由于 `CLR` 用于描述在撤销原始操作期间**实际执行**的操作，因此撤销操作不必在所影响的页面方面是原始操作的精确逆操作。也就是说，这使得能够支持极高并发度的 `logical undo` 成为可能。例如，一个事务在 B+-树第 10 页插入的一个键，在该键的插入尚未提交前，可能会被另一个事务移动到第 20 页。随后，如果第一个事务要回滚，那么将通过重新遍历该树找到第 20 页上的键，并将其从第 20 页删除。系统将写入一条 `CLR` 来描述第 20 页上的键删除操作。这允许采用非常高效的面向页面的重做（page-oriented redo）。[59, 62] 描述了利用这一 `logical undo` 特性的 ARIES/LHS 和 ARIES/IM。
 
-![Fig. 4. Problem of compensating compensations or duplicate compensations, or both](./assets/04_ARIES_1992/fig04_compensating_problem.png)
+![Fig. 4. Problem of compensating compensations or duplicate compensations, or both](https://doc.pic.zhaiyy.cn/translations/04_ARIES_1992/fig04_compensating_problem.png)
 
 *图 4. 对补偿进行补偿或重复补偿（或两者兼有）的问题。（图中说明：`I'` 是 `I` 的 `CLR`，`I''` 是 `I'` 的 `CLR`。）*
 
-![Fig. 5. ARIES' technique for avoiding compensating compensations and duplicate compensations](./assets/04_ARIES_1992/fig05_aries_clr.png)
+![Fig. 5. ARIES' technique for avoiding compensating compensations and duplicate compensations](https://doc.pic.zhaiyy.cn/translations/04_ARIES_1992/fig05_aries_clr.png)
 
 *图 5. `ARIES` 避免对补偿进行补偿和重复补偿的技术。（图中说明：`I'` 是 `I` 的补偿日志记录；`I'` 指向 `I` 的前驱（如果有的话）。）*
 
@@ -166,7 +166,7 @@ BM 还实现了对页面加 latch 的支持。为了提供对页面 latch 的直
 
 在重启恢复期间（见图 6），`ARIES` 首先从最后一个检查点的第一条记录开始扫描日志，直到日志末尾。在这个 `analysis pass` 期间，关于检查点时正在进行中的脏页和事务的信息会被更新到日志末尾的状态。`analysis pass` 使用脏页信息来确定紧随其后的 `redo pass` 扫描日志的起点（`RedoLSN`）。`analysis pass` 还确定了在 `undo pass` 中需要回滚的事务列表。对于每个正在进行的事务，其最近写入的日志记录的 `LSN` 也会被确定下来。然后，在 `redo pass` 期间，针对那些已经记录在稳定存储上的日志中、但其效果在系统故障前尚未反映到数据库页面上的更新，`ARIES` 会**重演历史（repeats history）**。这一过程是针对**所有**事务的更新来执行的，包括那些在系统故障时尚未提交、也尚未进入两阶段提交（two-phase commit）不确定状态（in-doubt state）的事务的更新（即，所谓的 `loser` 事务中缺失的更新也会被重做）。这实质上将数据库的状态重新建立到了系统故障发生时的状态。如果受影响页面的 `page_LSN` 小于某条日志记录的 `LSN`，则重做该日志记录的更新。重做更新时不记录日志。`redo pass` 还会获取所需的锁，以保护那些在重启恢复结束时仍将处于不确定（prepared，in-doubt）状态的分布式事务的未提交更新 [63, 64]。
 
-![Fig. 6. Restart processing in different methods](./assets/04_ARIES_1992/fig06_restart_comparison.png)
+![Fig. 6. Restart processing in different methods](https://doc.pic.zhaiyy.cn/translations/04_ARIES_1992/fig06_restart_comparison.png)
 
 *图 6. 不同方法中的重启处理。*
 
@@ -230,7 +230,7 @@ BM 还实现了对页面加 latch 的支持。为了提供对页面 latch 的直
 
 图 7 描述了在两个事务提交之后发生系统故障时的情形。虚线表示非易失性存储上的页 `P1` 和 `P2` 的状态相对于已记录的这些页面的更新有多新。在重启恢复期间，必须认识到：为 `P1` 写入的最新日志记录（由后来已提交的事务写入）需要被重做（redo）；而对于 `P2` 则无需重做任何内容。这种情况指出两项需求：一是需要用 `LSN` 将非易失性存储上的页面状态与日志中的特定位置关联起来；二是需要通过在 checkpoint 记录中记录某些信息，来获知重启重做扫描（restart redo pass）应从何处开始（见第 5.4 节）。在这个示例场景中，重启重做日志扫描至少应从代表 T2 对 `P1` 最新更新的那条日志记录开始，因为该更新需要被重做。
 
-![Fig. 7. Database state at a failure](./assets/04_ARIES_1992/fig07_db_state_failure.png)
+![Fig. 7. Database state at a failure](https://doc.pic.zhaiyy.cn/translations/04_ARIES_1992/fig07_db_state_failure.png)
 
 `ARIES` 并不假设单条日志记录总能容纳重做或撤销某项更新操作所需的全部信息。有时可能需要为此写入不止一条日志记录。例如，可以写入一条包含撤销（undo）信息的记录，再写入另一条包含重做（redo）信息的记录。在这种情况下：(1) 仅用于撤销的日志记录（undo-only log record）必须在仅用于重做的日志记录（redo-only log record）之前写入；以及 (2) 应该放入 `page_LSN` 字段的是那条 *redo-only 日志记录* 的 `LSN`。第一项条件是为了确保不会出现这样一种情况：在故障发生前，redo-only 记录已写入稳定存储，而 undo-only 记录尚未写入，导致重启恢复期间执行了该 redo-only 日志记录的重做（由于重演历史的特性），随后才发现根本没有 undo-only 记录来撤销该操作的效果。在保证 undo-only 记录先于 redo-only 记录写入的前提下，第二项条件确保了不会出现这样一种情况：尽管非易失性存储上的页面已经包含了该 redo-only 记录的更新，但在重启恢复期间仍不必要地重做同一更新（因为页面中存的是 undo-only 记录的 `LSN` 而不是 redo-only 记录的 `LSN`）。如果采用的是操作日志（operation logging），这种不必要的重做可能会引发完整性问题。
 
@@ -467,7 +467,7 @@ RETURN;
 
 图 13 描绘了一个使用 `ARIES` 的重启恢复示例场景。在这里，所有日志记录描述的都是对同一页面的更新。在故障之前，该页面在第二次更新之后被写入磁盘。在那次磁盘写入之后，执行了一次 `partial rollback`（撤销了日志记录 4 和 3），随后事务继续向前执行（更新 5 和 6）。在重启恢复期间，先重做缺失的更新（3、4、4'、3'、5 和 6），然后执行撤销（6、5、2 和 1）。无论重启恢复执行多少次，每条更新日志记录最多只对应一条 `CLR`。
 
-![Fig. 13. Restart recovery example with ARIES](./assets/04_ARIES_1992/fig13_restart_example.png)
+![Fig. 13. Restart recovery example with ARIES](https://doc.pic.zhaiyy.cn/translations/04_ARIES_1992/fig13_restart_example.png)
 
 在 `ARIES` 中，我们还可以选择在重启恢复完成后允许 loser 事务继续执行。由于 `ARIES` 重演历史并支持 `savepoint` 概念，我们可以在 `undo pass` 中将每个 loser 事务仅回滚到其最新的 `savepoint`，而不是将其完全回滚。随后，可以通过在特殊入口点调用该事务的应用程序，并传入关于要从哪个 `savepoint` 恢复执行的足够信息来恢复该事务。要正确做到这一点，需要：（1）能够根据事务中未提交且未撤销的更新日志记录生成锁名；（2）在完成重启恢复之前重新获取这些锁；（3）每当建立 `savepoint` 时记录足够的信息，以便系统能够恢复游标位置、应用程序状态等。
 
@@ -547,7 +547,7 @@ minimum(
 
 我们假定，诸如创建文件等动作及其对通常驻留在数据库之外的系统数据的相关更新，其效果在写入 `dummy CLR` 之前已经外部化。当我们讨论 redo 时，仅指驻留在数据库本身之中的系统数据。
 
-![Fig. 14. Nested top action example](./assets/04_ARIES_1992/fig14_nested_top_action.png)
+![Fig. 14. Nested top action example](https://doc.pic.zhaiyy.cn/translations/04_ARIES_1992/fig14_nested_top_action.png)
 
 采用这种 `nested top action` 方法时，如果外层事务在 `nested top action` 完成后回滚，那么 `dummy CLR` 将确保作为 `nested top action` 一部分而执行的更新不会被撤销。如果在写入 `dummy CLR` 之前发生系统故障，那么由于 `nested top action` 的日志记录是以 undo-redo（而非 redo-only）记录的形式写入的，未完成的 `nested top action` 将会被撤销。这为 `nested top action` 提供了所需的原子性。与普通 `CLR` 不同，在 redo 阶段遇到 `dummy CLR` 时不需要重做任何操作。在某种意义上，`dummy CLR` 可以被视为 `nested top action` 的提交记录。我们的方法的优势在于：外层事务无需等待该记录被强制刷入稳定存储即可继续执行后续动作[^fn6]。此外，我们既不用付出启动新事务的代价，也不会遇到锁冲突问题。请将此方法与代价高昂的独立事务方法加以对比。
 
@@ -575,11 +575,11 @@ minimum(
 
 某些基于 `WAL` 的系统（如 DB2）仅支持页级锁并执行 `selective redo` [15]。在这类系统中，如果改为实现记录级锁，这种方法将导致数据不一致。让我们考虑这样一种 `WAL` 技术：如前所述，每个页包含一个 `LSN`。在 redo 阶段，将 `page_LSN` 与描述该页更新的日志记录的 `LSN` 进行比较，以确定是否需要将该日志记录的更新重新应用到该页上。如果 `page_LSN` 小于该日志记录的 `LSN`，则重做该更新并将该页的 `LSN` 设为该日志记录的 `LSN`（见图 15）。在 undo 阶段，如果 `page_LSN` 小于待撤销日志记录的 `LSN`，则不在该页上执行 undo 动作；否则，在该页上执行 undo。无论是否需要实际在页上执行 undo，当事务的动作正在回滚时，总会写入一条描述作为 undo 操作一部分本应执行的更新的 `CLR`。即使该页并不包含该更新，也要写入 `CLR`，这样做只是为了简化介质恢复，使其不必以特殊方式处理已回滚的更新。事实证明，在处理重启恢复期间再次发生系统故障时，即使实际上没有在页上执行 undo，也必须写入 `CLR`。具体情况如下：假设页 P1 上有一个无需撤销的更新 U2，但存在一个更早的更新 U1 需要撤销，于是写入了 U1′（U1 的 `CLR`），并将 P1 的 `LSN` 改为 U1′ 的 `LSN`（大于 U2 的 `LSN`）；此后，如果在本次重启完成前 P1 被写入非易失性存储，而紧接着系统又发生故障中断了重启，那么在下一次重启时，P1 看起来就会像包含了更新 U2 一样，从而系统会试图撤销它。另一方面，如果当时已经写入了 U2′，就不会有任何问题。应当强调的是，即使只使用页级锁（如 DB2 [15] 那样），这个问题也会出现。
 
-![Fig. 15. Selective redo with WAL—problem-free scenario](./assets/04_ARIES_1992/fig15_selective_redo_ok.png)
+![Fig. 15. Selective redo with WAL—problem-free scenario](https://doc.pic.zhaiyy.cn/translations/04_ARIES_1992/fig15_selective_redo_ok.png)
 
 鉴于我们所讨论的这种基于 `WAL` 的 `selective redo` 方法的上述性质，在如下场景中，我们将失去相对于某个 loser（进行中或回滚中）事务的页状态追踪：某页先被该 loser 事务修改（比如 T2 产生的 `LSN` 为 20 的更新），随后又被一个 nonloser 事务的更新修改（比如 T1 产生的 `LSN` 为 30 的更新），而后者必须被重做。后者的重做会将该页的 `LSN` 推高到超出 loser 所建立的值。于是，到了撤销 loser 的时候，我们将无法知道它的更新是否需要被撤销。图 15 和图 16 说明了 `selective redo` 与细粒度锁结合时的这一问题。在后一种场景（图 16）中，由于 `LSN` 为 20 的更新属于 loser 事务而不予重做，但重做了属于 nonloser 事务的 `LSN` 为 30 的更新，这就导致 undo 阶段会对前一个更新执行撤销——尽管它实际上并不存在于该页上。这是因为 undo 逻辑依赖 `page_LSN` 的值来决定某个更新是否应被撤销（若 `page_LSN` 大于或等于日志记录的 `LSN`，则执行 undo）。由于没有执行 `repeating history`，`page_LSN` 不再是页当前状态的真实指示器。
 
-![Fig. 16. Selective redo with WAL—problem scenario](./assets/04_ARIES_1992/fig16_selective_redo_problem.png)
+![Fig. 16. Selective redo with WAL—problem scenario](https://doc.pic.zhaiyy.cn/translations/04_ARIES_1992/fig16_selective_redo_problem.png)
 
 即使某个动作的效果并不存在于页上，撤销该动作也仅在特定条件下才是无害的；例如，在物理/面向字节（physical/byte-oriented）的加锁与日志记录中（如 IMS [76]、VAX DBMS 和 VAX Rdb/VMS [81] 以及其他系统 [6] 所实现的那样），不存在被释放空间的自动重用，且所有记录都拥有唯一键。而在操作日志记录（operation logging）下，撤销一个效果并不存在于页上的原始操作将会导致数据不一致。
 
@@ -600,9 +600,9 @@ minimum(
 
 图 18 描绘了 `System R` 的一个重启恢复场景示例。所有日志记录均由同一事务（不妨称为 T1）写入。在检查点记录中，T1 的信息指向日志记录 2，因为在拍摄检查点之时，日志记录 3 已经因一次部分回滚而被撤销了。`System R` 不仅不写 `CLR`，而且也不写单独的日志记录来说明曾发生过部分回滚。这类信息必须从事务日志记录链中的断裂处推断出来。通常，事务写入的一条日志记录会通过 `PrevLSN` 指针指向该事务最近写入的那条记录。但在部分回滚完成后写入的第一条前向处理（forward processing）日志记录并不遵循这一协议。当我们在 analysis 阶段检查日志记录 4 并注意到它的 `PrevLSN` 指针指向 1 而非紧邻的前一条日志记录 3 时，我们便推断出：始于撤销 3 的那次部分回滚以撤销 2 而告终。由于在重启期间需要从中恢复的数据库状态是最后一个检查点时刻的状态，因此日志记录 2 肯定需要撤销。至于 1 是否需要撤销，则取决于 T1 是否是一个 loser 事务。
 
-![Fig. 17. Simple view of recovery processing in System R](./assets/04_ARIES_1992/fig17_system_r_simple.png)
+![Fig. 17. Simple view of recovery processing in System R](https://doc.pic.zhaiyy.cn/translations/04_ARIES_1992/fig17_system_r_simple.png)
 
-![Fig. 18. Partial rollback handling in System R](./assets/04_ARIES_1992/fig18_system_r_partial_rollback.png)
+![Fig. 18. Partial rollback handling in System R](https://doc.pic.zhaiyy.cn/translations/04_ARIES_1992/fig18_system_r_partial_rollback.png)
 
 在 analysis 阶段，系统判定日志记录 9 指向日志记录 5，从而推断出一次部分回滚导致日志记录 6、7 和 8 被撤销。为确保已回滚的记录不会在 redo 阶段被重做，analysis 阶段通过修改日志给日志记录 5 补上一个前向指针（forward pointer），使其指向日志记录 9。
 
@@ -628,7 +628,7 @@ minimum(
 
 图 19 展示了一个使用灵活存储管理时的问题场景：如果不跟踪页的实际状态（例如在页的非易失性存储版本中存储 `LSN`）并试图从日志中更早的位置执行 redo，就会导致问题。假定图 19 中的所有更新都涉及同一个页和同一个事务，则一次需要 200 字节的插入操作会被尝试在一个仅剩 100 字节空闲空间的页上执行。这表明必须使用 `LSN` 精确跟踪页状态，以避免尝试重做那些已经应用到页上的操作。
 
-![Fig. 19. Wrong redo point—causing problem with space for insert](./assets/04_ARIES_1992/fig19_wrong_redo_point.png)
+![Fig. 19. Wrong redo point—causing problem with space for insert](https://doc.pic.zhaiyy.cn/translations/04_ARIES_1992/fig19_wrong_redo_point.png)
 
 通常，每个包含一个或多个关系之记录的文件，都会有几个称为空闲空间清点页（free space inventory pages，简称 `FSIP`）的页。它们在 DB2 中称为空间映射页（space map pages，简称 `SMP`）。每个 `FSIP` 描述与许多数据页或索引页相关的空间信息。在记录插入操作期间，系统可能根据从聚簇索引获得的有关与新记录具有相同键（或密切相关键）的其他记录位置的信息，查阅一个或多个 `FSIP`，以找出一个具有足够空闲空间来插入新记录的数据页。`FSIP` 仅保存近似信息（例如页已满至少 25%、至少 50% 等），以确保并非数据页上每次释放或消耗空间的操作都需要更新对应 `FSIP` 中的空间信息。为了在 redo 和 undo 期间避免对 `FSIP` 的恢复做特殊处理，同时也为了提供恢复独立性，对 `FSIP` 的更新也必须记录日志。
 

@@ -60,7 +60,7 @@ Amazon 的电子商务平台由数百个协同工作的服务组成，提供从�
 
 在 Amazon 去中心化的 service oriented 基础设施中，SLA 起着重要作用。例如，对某个电子商务网站的一次页面请求，通常需要页面渲染引擎向超过 150 个服务发送请求来构造响应。这些服务往往有多个依赖项，而这些依赖项又常常是其他服务，因此应用的调用图（call graph）具有不止一层的情况并不少见。为确保页面渲染引擎能够对页面交付时间维持明确的界限，调用链中的每个服务都必须遵守其性能合同。
 
-![Figure 1: Service-oriented architecture of Amazon's platform](./assets/09_Dynamo_SOSP2007/fig1_soa_architecture.png)
+![Figure 1: Service-oriented architecture of Amazon's platform](https://doc.pic.zhaiyy.cn/translations/09_Dynamo_SOSP2007/fig1_soa_architecture.png)
 
 Figure 1 展示了 Amazon 平台架构的抽象视图，其中动态网页内容由页面渲染组件生成，而页面渲染组件又依次查询许多其他服务。一个服务可以使用不同的 data store 来管理其状态，且这些 data store 仅在该服务边界内可访问。一些服务作为聚合器（aggregator），通过调用其他几个服务来生成组合响应。通常，聚合器服务是无状态的，尽管它们会大量使用缓存。
 
@@ -136,7 +136,7 @@ Dynamo 将调用者提供的 key 和 object 都视为不透明的字节数组。
 
 Dynamo 的关键设计需求之一是必须支持增量扩展（scale incrementally）。这需要一种机制来在系统中的 node（即存储主机）集合上动态分区数据。Dynamo 的分区方案依赖 **consistent hashing** 来将负载分布到多台存储主机上。在 consistent hashing [10] 中，哈希函数的输出范围被视为一个固定的环形空间或 “环（ring）”（即最大的哈希值回绕到最小的哈希值）。系统中的每个 node 在该空间内被分配一个随机值，代表它在环上的 “位置（position）”。由 key 标识的每个数据项通过对其 key 进行哈希得出其在环上的位置，然后沿环顺时针行走，找到第一个位置大于该数据项位置的 node，从而将其分配给该 node。
 
-![Figure 2: Partitioning and replication of keys in Dynamo ring](./assets/09_Dynamo_SOSP2007/fig2_partitioning_ring.png)
+![Figure 2: Partitioning and replication of keys in Dynamo ring](https://doc.pic.zhaiyy.cn/translations/09_Dynamo_SOSP2007/fig2_partitioning_ring.png)
 
 因此，每个 node 负责环上位于它与其前驱 node 之间的区域。consistent hashing 的主要优势在于：一个 node 的离开或加入只会影响其紧邻的邻居，而其他 node 不受影响。
 
@@ -172,7 +172,7 @@ Dynamo 使用 **vector clock** [12] 来捕获同一对象不同版本之间的�
 
 为了说明 vector clock 的用法，我们来看 Figure 3 所示的例子。一个客户端写入一个新对象。处理该 key 写入的 node（假设为 $S_x$）递增其序列号，并用它创建数据的 vector clock。系统现在拥有对象 $D1$ 及其关联的 clock $[(S_x, 1)]$。客户端更新该对象。假设同一个 node 也处理了这个请求。系统现在还拥有对象 $D2$ 及其关联的 clock $[(S_x, 2)]$。$D2$ 衍生自 $D1$，因此覆盖了 $D1$，不过在尚未看到 $D2$ 的 node 上可能仍残留有 $D1$ 的 replica。假设同一个客户端再次更新该对象，且由另一台服务器（假设为 $S_y$）处理该请求。系统现在拥有数据 $D3$ 及其关联的 clock $[(S_x, 2), (S_y, 1)]$。
 
-![Figure 3: Version evolution of an object over time](./assets/09_Dynamo_SOSP2007/fig3_version_evolution.png)
+![Figure 3: Version evolution of an object over time](https://doc.pic.zhaiyy.cn/translations/09_Dynamo_SOSP2007/fig3_version_evolution.png)
 
 接下来假设另一个客户端读取了 $D2$ 并尝试更新它，由另一个 node（假设为 $S_z$）执行写入。系统现在拥有 $D4$（$D2$ 的后代），其版本 clock 为 $[(S_x, 2), (S_z, 1)]$。一个知道 $D1$ 或 $D2$ 的 node 在收到 $D4$ 及其 clock 后，可以判断出 $D1$ 和 $D2$ 已被新数据覆盖，可以进行垃圾回收（garbage collection）。一个知道 $D3$ 并收到 $D4$ 的 node 会发现它们之间没有因果关系。换言之，$D3$ 和 $D4$ 中各自存在未反映在对方中的更改。两个版本的数据都必须保留，并在读取时呈现给客户端以进行 **semantic reconciliation**。
 
@@ -276,13 +276,13 @@ Dynamo 的多个实例使用的常见 $(N, R, W)$ 配置是 $(3, 2, 2)$。选择
 
 由于 Dynamo 运行在标准商用硬件组件上，其 I/O 吞吐量远低于高端企业级服务器，因此为读写操作提供持续的高性能并非易事。读写操作涉及多个存储 node，这使得挑战变得更大，因为这些操作的性能受限于最慢的那个 $R$ 或 $W$ replica。Figure 4 展示了在 30 天内 Dynamo 读写操作的平均值和 99.9th percentile 延迟。如图所示，延迟呈现出明显的昼夜周期模式（diurnal pattern），这是传入请求速率昼夜周期模式的结果（即白天和夜间的请求速率存在显著差异）。此外，写延迟明显高于读延迟，因为写操作总是会导致磁盘访问。同时，99.9th percentile 延迟约为 200 ms，比平均值高出一个数量级。这是因为 99.9th percentile 延迟受多种因素影响，例如请求负载、对象大小和局部性模式的变异性。
 
-![Figure 4: Average and 99.9 percentiles of latencies for read and write requests](./assets/09_Dynamo_SOSP2007/fig4_latency_read_write.png)
+![Figure 4: Average and 99.9 percentiles of latencies for read and write requests](https://doc.pic.zhaiyy.cn/translations/09_Dynamo_SOSP2007/fig4_latency_read_write.png)
 
 *Figure 4：2006 年 12 月峰值请求季期间读写请求的平均延迟和 99.9 percentile 延迟。x 轴上相邻刻度之间的间隔对应 12 小时。延迟遵循与请求速率相似的昼夜模式，且 99.9 percentile 延迟比平均值高出一个数量级。*
 
 虽然这一性能水平对许多服务来说是可以接受的，但少数面向客户的服务要求更高的性能水平。对于这些服务，Dynamo 提供了以 durability 保证换取性能的能力。在该优化中，每个存储 node 在其主内存中维护一个对象缓冲区（object buffer）。每个写操作都存储在缓冲区中，并由写入线程定期写入存储。在这种方案中，读操作首先检查所请求的 key 是否存在于缓冲区中。如果存在，则从缓冲区而非存储引擎读取该对象。
 
-![Figure 5: Comparison of performance of 99.9th percentile latencies for buffered vs. unbuffered writes](./assets/09_Dynamo_SOSP2007/fig5_latency_buffered_writes.png)
+![Figure 5: Comparison of performance of 99.9th percentile latencies for buffered vs. unbuffered writes](https://doc.pic.zhaiyy.cn/translations/09_Dynamo_SOSP2007/fig5_latency_buffered_writes.png)
 
 *Figure 5：24 小时内带缓冲写入（buffered writes）与无缓冲写入（non-buffered writes）的 99.9th percentile 延迟性能对比。x 轴上相邻刻度之间的间隔对应 1 小时。*
 
@@ -294,7 +294,7 @@ Dynamo 使用 **consistent hashing** 将其 key space 分区到各个 replica �
 
 为了研究负载不均衡及其与请求负载的相关性，我们在 24 小时内以 30 分钟为间隔测量了每个 node 收到的请求总数。在给定的时间窗口内，如果某 node 的请求负载与平均负载的偏差小于特定阈值（此处为 15%），则该 node 被视为 “均衡（in-balance）”；否则，该 node 被视为 “不均衡（out-of-balance）”。Figure 6 展示了在此期间 “不均衡” node 的比例（下文称为 “不均衡率，imbalance ratio”）。作为参考，图中还绘制了在此期间整个系统收到的对应请求负载。如图所示，不均衡率随着负载的增加而降低。例如，在低负载期间，不均衡率高达 20%，而在高负载期间，它接近 10%。直观上，这可以解释为：在高负载下，大量热门 key 被访问，由于 key 的均匀分布，负载得到了均匀分散。然而，在低负载下（负载为测量峰值负载的 1/8），被访问的热门 key 较少，导致更高的负载不均衡。
 
-![Figure 6: Fraction of nodes that are out-of-balance](./assets/09_Dynamo_SOSP2007/fig6_out_of_balance.png)
+![Figure 6: Fraction of nodes that are out-of-balance](https://doc.pic.zhaiyy.cn/translations/09_Dynamo_SOSP2007/fig6_out_of_balance.png)
 
 *Figure 6：不均衡 node（即请求负载偏离系统平均负载超过特定阈值的 node）的比例及其对应的请求负载。x 轴上刻度之间的间隔对应 30 分钟的时间段。*
 
@@ -308,7 +308,7 @@ Dynamo 使用 **consistent hashing** 将其 key space 分区到各个 replica �
 
 **Strategy 2：每个 node $T$ 个随机 token，等大分区（equal sized partitions）**：在此策略中，哈希空间被划分为 $Q$ 个等大的分区/范围，每个 node 被分配 $T$ 个随机 token。$Q$ 的设置通常满足 $Q \gg N$ 且 $Q \gg S \cdot T$，其中 $S$ 是系统中的 node 数量。在此策略中，token 仅用于构建将哈希空间中的值映射到 node 有序列表的函数，而不用于决定分区。一个分区被放置在该分区末尾沿 consistent hashing 环顺时针行走时遇到的前 $N$ 个唯一 node 上。Figure 7 说明了 $N=3$ 时的该策略。在此例中，从包含 key $k_1$ 的分区末尾沿环行走时，依次遇到 node A、B、C。此策略的主要优势在于：(i) 解耦了分区与分区放置，以及 (ii) 使得在运行时更改放置方案成为可能。
 
-![Figure 7: Partitioning and placement of keys in the three strategies](./assets/09_Dynamo_SOSP2007/fig7_partitioning_strategies.png)
+![Figure 7: Partitioning and placement of keys in the three strategies](https://doc.pic.zhaiyy.cn/translations/09_Dynamo_SOSP2007/fig7_partitioning_strategies.png)
 
 *Figure 7：三种策略中 key 的分区与放置。A、B 和 C 表示在 consistent hashing 环上（$N=3$）构成 key $k_1$ 的 preference list 的三个唯一 node。阴影区域表示由 node A、B 和 C 构成 preference list 的 key range。深色箭头表示各个 node 的 token 位置。*
 
@@ -318,7 +318,7 @@ Dynamo 使用 **consistent hashing** 将其 key space 分区到各个 replica �
 
 在下一个实验中，我们通过改变相关参数（$T$ 和 $Q$）来评估这些策略。我们针对每个 node 需要维护的不同大小的 membership 信息，测量了每种策略的负载均衡效率（load balancing efficiency），其中负载均衡效率定义为：每个 node 服务的平均请求数与最热点 node 服务的最大请求数之比。
 
-![Figure 8: Comparison of the load distribution efficiency](./assets/09_Dynamo_SOSP2007/fig8_load_distribution.png)
+![Figure 8: Comparison of the load distribution efficiency](https://doc.pic.zhaiyy.cn/translations/09_Dynamo_SOSP2007/fig8_load_distribution.png)
 
 *Figure 8：在 30 个 node、$N=3$ 且每个 node 维护相同元数据量的系统中，不同策略的负载分布效率对比。系统规模和 replica 数量的取值基于我们大多数服务部署的典型配置。*
 
